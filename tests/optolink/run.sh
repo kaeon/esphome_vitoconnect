@@ -9,7 +9,7 @@ trap 'rm -f "$BIN"' EXIT
 # Override SANITIZERS= to run on hosts without sanitizer support.
 SANITIZERS="${SANITIZERS--fsanitize=address,undefined -fno-omit-frame-pointer}"
 # shellcheck disable=SC2086
-"${CXX:-g++}" -std=c++17 -g -O1 -Wall -Wextra $SANITIZERS \
+"${CXX:-g++}" -std=c++17 -g -O1 -Wall -Wextra -Werror=deprecated-copy -Werror=cast-function-type -Werror=deprecated-declarations $SANITIZERS \
   -I"$TEST/stubs" -I"$SRC" "$TEST/test_optolink.cpp" \
   "$SRC/vitoconnect_datapoint.cpp" "$SRC/vitoconnect_optolinkDP.cpp" \
   "$SRC/vitoconnect_optolink.cpp" "$SRC/vitoconnect_optolinkKW.cpp" \

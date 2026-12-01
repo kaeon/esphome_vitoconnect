@@ -1,0 +1,57 @@
+# Build-only smoke test. Never install this test configuration on a boiler.
+esphome:
+  name: optolink-ci-smoke
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+logger:
+  baud_rate: 0
+
+external_components:
+  - source:
+      type: local
+      path: ../../components
+    components: [vitoconnect]
+
+uart:
+  id: test_uart
+  rx_pin: GPIO16
+  tx_pin: GPIO17
+  baud_rate: 4800
+  parity: EVEN
+  stop_bits: 2
+  data_bits: 8
+
+vitoconnect:
+  id: test_hub
+  uart_id: test_uart
+  protocol: KW
+  update_interval: 15s
+
+sensor:
+  - platform: vitoconnect
+    name: Test temperature
+    address: 0x0810
+    length: 2
+
+binary_sensor:
+  - platform: vitoconnect
+    name: Test binary sensor
+    address: 0x55D3
+
+number:
+  - platform: vitoconnect
+    name: Test room setpoint
+    address: 0x2306
+    length: 1
+    min_value: 3
+    max_value: 37
+    step: 1
+
+switch:
+  - platform: vitoconnect
+    name: Test switch
+    address: 0x2302
