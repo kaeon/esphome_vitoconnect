@@ -14,8 +14,8 @@ void OPTOLINKSwitch::write_state(bool value) {
     ESP_LOGE(TAG, "control value of switch %s not 0 or 1", this->get_name().c_str());
   } else {
     ESP_LOGI(TAG, "state of switch %s to value %d", this->get_name().c_str(), value);
-    this->_last_update = millis();
-    publish_state(value);
+    _requested_value = value;
+    mark_update();
   }
 }
 
@@ -25,8 +25,7 @@ void OPTOLINKSwitch::decode(uint8_t* data, uint8_t length, Datapoint* dp) {
 }
 
 void OPTOLINKSwitch::encode(uint8_t* raw, uint8_t length) {
-  bool value = this->state;
-  encode(raw, length, value);
+  encode(raw, length, _requested_value);
 }
 
 void OPTOLINKSwitch::encode(uint8_t* raw, uint8_t length, void* data) {

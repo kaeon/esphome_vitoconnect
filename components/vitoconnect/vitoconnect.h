@@ -30,6 +30,8 @@
 #include "vitoconnect_optolinkP300.h"
 #include "vitoconnect_optolinkKW.h"
 #include "vitoconnect_datapoint.h"
+#include "vitoconnect_scheduler.h"
+#include <string>
 
 using namespace std;
 
@@ -73,26 +75,10 @@ class VitoConnect : public uart::UARTDevice, public PollingComponent {
   protected:
 
   private:
-    Optolink* _optolink;
-    std::vector<Datapoint*> _datapoints;
+    Optolink* _optolink = nullptr;
+    TransactionScheduler<Optolink, MAX_DP_LENGTH> _scheduler;
     std::string protocol;
-    struct CbArg {
-      CbArg(VitoConnect* vw, Datapoint* d, bool write, uint32_t last_update, uint8_t* data = nullptr) :
-        v(vw),
-        dp(d),
-        w(write),
-        la(last_update),
-        d(data) {}
-      VitoConnect* v;
-      Datapoint* dp;
-      bool w;
-      uint32_t la;
-      uint8_t* d;
-    };
-    static void _onData(uint8_t* data, uint8_t len, void* arg);
-    static void _onError(uint8_t error, void* arg);
 
-    std::function<void(uint8_t, Datapoint*)> _onErrorCb;
 };
 
 }  // namespace vitoconnect

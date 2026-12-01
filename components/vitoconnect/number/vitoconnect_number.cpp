@@ -1,4 +1,5 @@
 #include "vitoconnect_number.h"
+#include <cmath>
 
 namespace esphome {
 namespace vitoconnect {
@@ -10,6 +11,10 @@ OPTOLINKNumber::OPTOLINKNumber(){}
 OPTOLINKNumber::~OPTOLINKNumber() {}
 
 void OPTOLINKNumber::control(float value) {
+  if (!std::isfinite(value)) {
+    ESP_LOGW(TAG, "Ignoring non-finite number request");
+    return;
+  }
   if (value < this->traits.get_min_value()) {
     ESP_LOGW(TAG, "control value of number %s below min_value", this->get_name().c_str());
     value = this->traits.get_min_value();
@@ -30,8 +35,11 @@ void OPTOLINKNumber::control(float value) {
 
   ESP_LOGD(TAG, "state of number %s to value: %f", this->get_name().c_str(), value);
 
-  this->_last_update = millis();
-  publish_state(value);
+  // Store the request separately; publish only a value received from the boiler.
+  if (value < this->traits.get_min_value()) value = this->traits.get_min_value();
+  if (value > this->traits.get_max_value()) value = this->traits.get_max_value();
+  _requested_value = value;
+  mark_update();
 }
 
 void OPTOLINKNumber::decode(uint8_t* data, uint8_t length, Datapoint* dp) {
@@ -66,8 +74,7 @@ void OPTOLINKNumber::decode(uint8_t* data, uint8_t length, Datapoint* dp) {
 }
 
 void OPTOLINKNumber::encode(uint8_t* raw, uint8_t length) {
-  float value = this->state;
-  encode(raw, length, value);
+  encode(raw, length, _requested_value);
 }
 
 void OPTOLINKNumber::encode(uint8_t* raw, uint8_t length, void* data) {

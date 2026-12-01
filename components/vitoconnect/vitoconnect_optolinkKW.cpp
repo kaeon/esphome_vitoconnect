@@ -40,10 +40,19 @@ OptolinkKW::OptolinkKW(uart::UARTDevice* uart) :
   _rcvLen(0) {}
 
 void OptolinkKW::begin() {
+  _canContinue = false;
   _state = INIT;
 }
 
 void OptolinkKW::loop() {
+  if (_requestTimedOut()) {
+    _tryOnError(TIMEOUT);
+    _state = INIT;
+    _canContinue = false;
+    _lastMillis = millis();
+    for (unsigned i = 0; i < 512 && _uart->available(); ++i) _uart->read();
+    return;
+  }
   switch (_state) {
   case INIT:
     _init();
@@ -64,12 +73,6 @@ void OptolinkKW::loop() {
     // begin() not called
     break;
   }
-  if (_queue.size() > 0 && millis() - _lastMillis > 5000UL) {  // if no ACK is coming, reset connection
-    _tryOnError(TIMEOUT);
-    _state = INIT;
-    _uart->flush();
-  }
-  // TODO(@bertmelis): move timeouts here, clear queue on timeout
 }
 
 void OptolinkKW::_init() {
@@ -92,18 +95,21 @@ void OptolinkKW::_init() {
 void OptolinkKW::_idle() {
   if (_uart->available()) {
     if (_uart->read() == 0x05) {
+      _canContinue = false;
       _lastMillis = millis();
       if (_queue.size() > 0) {
         _state = SYNC;
       }
     } else {
+      _canContinue = false;
       ESP_LOGD(TAG, "Received unexpected data");
       // received something unexpected
     }
-  } else if ((_queue.size() > 0) && (millis() - _lastMillis < 10UL)) {  // don't wait for 0x05 sync signal, send directly after last request
+  } else if (_canContinue && (_queue.size() > 0) && (millis() - _lastMillis < 10UL)) {  // don't wait for 0x05 sync signal, send directly after last request
     _state = SEND;
     _send();
   } else if (millis() - _lastMillis > 5 * 1000UL) {
+    _canContinue = false;
     _state = INIT;
   }
 }
@@ -127,7 +133,7 @@ void OptolinkKW::_send() {
     buff[2] = address & 0xFF;
     buff[3] = length;
     // add value to message
-    memcpy(&buff[4], dp->data, length);
+    memcpy(&buff[4], dp->data.data(), length);
     _rcvLen = 1;  // expected answer length is only ACK (0x00)
     _uart->write_array(buff, 4 + length);
   } else {
@@ -146,23 +152,30 @@ void OptolinkKW::_send() {
 }
 
 void OptolinkKW::_receive() {
-  while (_uart->available() != 0) {  // read complete RX buffer
-    _rcvBuffer[_rcvBufferLen] = _uart->read();
-    ++_rcvBufferLen;
+  // Stop at the expected length; a following 0x05 belongs to the next exchange.
+  while (_rcvBufferLen < _rcvLen && _rcvBufferLen < sizeof(_rcvBuffer) && _uart->available()) {
+    _rcvBuffer[_rcvBufferLen++] = _uart->read();
     _lastMillis = millis();
   }
-  if (_rcvBufferLen == _rcvLen) {  // message complete, TODO: check message (eg 0x00 for READ messages)   
+  if (_rcvBufferLen == _rcvLen) {
     OptolinkDP* dp = _queue.front();
-    ESP_LOGD(TAG, "Adding data to datapoint with address %x and received length %d", dp->address, _rcvBufferLen);
-    _tryOnData(_rcvBuffer, _rcvBufferLen);
-    _state = IDLE;
+    if (dp->write && _rcvBuffer[0] != 0x00) {
+      ESP_LOGW(TAG, "KW write rejected at %04x: ACK %02x", dp->address, _rcvBuffer[0]);
+      _tryOnError(NACK);
+      _canContinue = false;
+      _state = INIT;
+    } else {
+      _tryOnData(_rcvBuffer, _rcvBufferLen);
+      _canContinue = true;
+      _state = IDLE;
+    }
     _lastMillis = millis();
-    return;
-  } else if (millis() - _lastMillis > 1 * 1000UL) {  // Vitotronic isn't answering, try again
-    ESP_LOGD(TAG, "Received length %d doesn't match expected length %d", _rcvBufferLen, _rcvLen);
-    _rcvBufferLen = 0;
-    memset(_rcvBuffer, 0, 4);
+  } else if (millis() - _lastMillis > 1000UL) {
+    ESP_LOGW(TAG, "KW incomplete reply: got %u, expected %u", (unsigned) _rcvBufferLen, (unsigned) _rcvLen);
+    _tryOnError(TIMEOUT);
+    _canContinue = false;
     _state = INIT;
+    _lastMillis = millis();
   }
 }
 

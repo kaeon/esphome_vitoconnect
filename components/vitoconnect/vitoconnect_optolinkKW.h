@@ -86,6 +86,7 @@ class OptolinkKW : public Optolink {
   void _receive();
   uint32_t _lastMillis;
   bool _write;
+  bool _canContinue = false;
   uint8_t _rcvBuffer[MAX_DP_LENGTH];
   size_t _rcvBufferLen;
   size_t _rcvLen;

@@ -191,6 +191,8 @@ class Optolink {
  protected:
   void _tryOnData(uint8_t* data, uint8_t len);
   void _tryOnError(uint8_t error);
+  bool _requestTimedOut() const;
+  uint32_t _requestStarted = 0;
   uart::UARTDevice* _uart;
   SimpleQueue<OptolinkDP> _queue;  // TODO(bertmelis): add semaphore to ESP32 version to guard access to queue
   OnDataArgCallback _onData;

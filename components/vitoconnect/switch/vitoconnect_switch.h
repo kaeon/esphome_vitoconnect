@@ -19,6 +19,9 @@ class OPTOLINKSwitch : public switch_::Switch, public Datapoint {
     void encode(uint8_t* raw, uint8_t length, bool data);
     void encode(uint8_t* raw, uint8_t length) override;
 
+  private:
+    bool _requested_value = false;
+
 };
 
 }  // namespace vitoconnect
