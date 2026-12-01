@@ -1,0 +1,28 @@
+name: Optolink tests
+
+on:
+  pull_request:
+    paths:
+      - 'components/vitoconnect/**'
+      - 'tests/optolink/**'
+      - '.github/workflows/optolink-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/optolink/run.sh
+
+  esphome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and compile ESP32 smoke configuration
+        run: docker run --rm -v "$PWD:/config" ghcr.io/esphome/esphome:2026.11.0 compile /config/tests/optolink/smoke.yaml
