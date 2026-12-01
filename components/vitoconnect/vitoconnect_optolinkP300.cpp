@@ -56,6 +56,12 @@ void OptolinkP300::begin() {
 }
 
 void OptolinkP300::loop() {
+  if (_requestTimedOut()) {
+    _tryOnError(TIMEOUT);
+    _state = RESET;
+    for (unsigned i = 0; i < 512 && _uart->available(); ++i) _uart->read();
+    return;
+  }
   switch (_state) {
   case RESET:
     _reset();
@@ -88,12 +94,6 @@ void OptolinkP300::loop() {
     // begin() not called
     break;
   }
-  if (_queue.size() > 0 && millis() - _lastMillis > 5000UL) {  // if no ACK is coming, reset connection
-    _tryOnError(TIMEOUT);
-    _state = RESET;
-    _uart->flush();
-  }
-  // TODO(@bertmelis): move timeouts here, clear queue on timeout
 }
 
 void OptolinkP300::_reset() {
@@ -105,7 +105,7 @@ void OptolinkP300::_reset() {
 }
 
 void OptolinkP300::_resetAck() {
-  if (_uart->read() == 0x05) {
+  if (_uart->available() && _uart->read() == 0x05) {
     // received 0x05/enquiry: optolink has been reset
     _lastMillis = millis();
     _state = INIT;
@@ -137,8 +137,7 @@ void OptolinkP300::_idle() {
   // send INIT every 5 seconds to keep communication alive
   if (millis() - _lastMillis > 5 * 1000UL) {
     _state = INIT;
-  }
-  if (_queue.size() > 0) {
+  } else if (_queue.size() > 0) {
     _state = SEND;
   }
 }
@@ -158,7 +157,7 @@ void OptolinkP300::_send() {
     buff[5] = address & 0xFF;
     buff[6] = length;
     // add value to message
-    memcpy(&buff[7], dp->data, length);
+    memcpy(&buff[7], dp->data.data(), length);
     buff[7 + length] = calcChecksum(buff, 8 + length);
     _uart->write_array(buff, 8 + length);
     _rcvLen = 8;  // Written payload is not returned, the return length is
@@ -198,49 +197,50 @@ void OptolinkP300::_sentAck() {
 }
 
 void OptolinkP300::_receive() {
-  while (_uart->available() != 0) {  // read complete RX buffer
-    _rcvBuffer[_rcvBufferLen] = _uart->read();
-    ++_rcvBufferLen;
-    _lastMillis = millis();
-  }
-  if (_rcvBuffer[0] != 0x41) {
-    // wait for start byte
-    return;
-  }
-  // ESP_LOGD(TAG, "buffer fill: %02x", _rcvBuffer[_rcvBufferLen-1]);
-  // ESP_LOGD(TAG, "buffer fill: %d", _rcvBufferLen);
-  // ESP_LOGD(TAG, "buffer fill: %d", _rcvLen);
-  if (_rcvBufferLen == _rcvLen) {     // message complete, check message
-    if (_rcvBuffer[1] != (_rcvLen - 3)) {  // check for message length
+  // P300 responses carry their own length, including short error responses.
+  while (_uart->available()) {
+    if (_rcvBufferLen >= sizeof(_rcvBuffer)) {
       _tryOnError(LENGTH);
-      _state = RECEIVE_ACK;
+      _state = RESET;
       return;
     }
-    if (_rcvBuffer[2] != 0x01) {  // Vitotronic returns an error message
-      _tryOnError(VITO_ERROR);
-      _state = RECEIVE_ACK;
-      return;
+    uint8_t byte = _uart->read();
+    if (_rcvBufferLen == 0 && byte != 0x41) continue;
+    _rcvBuffer[_rcvBufferLen++] = byte;
+    _lastMillis = millis();
+    if (_rcvBufferLen >= 2) {
+      const size_t frame_len = static_cast<size_t>(_rcvBuffer[1]) + 3;
+      if (frame_len < 8 || frame_len > sizeof(_rcvBuffer)) {
+        _tryOnError(LENGTH);
+        _state = RESET;
+        return;
+      }
+      if (_rcvBufferLen == frame_len) break;
     }
-    if (!checkChecksum(_rcvBuffer, _rcvLen)) {  // checksum is wrong
-      _tryOnError(CRC);
-      _state = RECEIVE_ACK;  // TODO(@bertmelis): should we return NACK?
-      return;
-    }
-    OptolinkDP* dp = _queue.front();
-    if (_rcvBuffer[3] == 0x01) {
-      // message is from READ command, so returning read value
-      _tryOnData(&_rcvBuffer[7], dp->length);
-    } else if (_rcvBuffer[3] == 0x03) {
-      // message is from WRITE command, so returning written value
-      _tryOnData(dp->data, dp->length);
-    } else {
-      // should not be here
-    }
-    _state = RECEIVE_ACK;
-    return;
-  } else {
-    // not yet complete
   }
+  if (_rcvBufferLen < 2 || _rcvBufferLen != static_cast<size_t>(_rcvBuffer[1]) + 3) return;
+  if (!checkChecksum(_rcvBuffer, _rcvBufferLen)) {
+    _tryOnError(CRC);
+    _state = RESET;
+    return;
+  }
+  OptolinkDP* dp = _queue.front();
+  const uint8_t function = dp->write ? 0x02 : 0x01;
+  if (_rcvBuffer[2] != 0x01 || _rcvBuffer[3] != function ||
+      _rcvBuffer[4] != (dp->address >> 8) || _rcvBuffer[5] != (dp->address & 0xFF)) {
+    _tryOnError(VITO_ERROR);
+  } else if (_rcvBuffer[6] != dp->length ||
+             (!dp->write && _rcvBufferLen != static_cast<size_t>(8 + dp->length)) ||
+             (dp->write && _rcvBufferLen != 8 && _rcvBufferLen != 9)) {
+    _tryOnError(LENGTH);
+  } else if (dp->write && _rcvBufferLen == 9 && _rcvBuffer[7] != 0x01) {
+    _tryOnError(VITO_ERROR);
+  } else if (dp->write) {
+    _tryOnData(dp->data.data(), dp->length);
+  } else {
+    _tryOnData(&_rcvBuffer[7], dp->length);
+  }
+  _state = RECEIVE_ACK;
 }
 
 void OptolinkP300::_receiveAck() {

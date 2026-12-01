@@ -66,7 +66,8 @@ class SimpleQueue {
     _count = obj._count;
     _size = obj._size;
     for (size_t i = 0; i < _count; ++i) {
-      _buffer[i] = obj._buffer[i];
+      const size_t index = (_firstPosition + i) % _size;
+      _buffer[index] = obj._buffer[index];
     }
   }
 
@@ -77,6 +78,8 @@ class SimpleQueue {
    * will not be destroyed.
    * 
    */
+  SimpleQueue& operator=(const SimpleQueue&) = delete;
+
   ~SimpleQueue() {
     delete[] _buffer;
   }
@@ -88,7 +91,7 @@ class SimpleQueue {
    * @return true Element was successfully added.
    * @return false Element has not been added (eg. queue full).
    */
-  bool push(T t) {
+  bool push(const T& t) {
     if (_count < _size) {
       _buffer[_nextPosition++] = t;
       ++_count;

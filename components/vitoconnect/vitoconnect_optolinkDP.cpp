@@ -32,11 +32,10 @@ OptolinkDP::OptolinkDP(uint16_t address, uint8_t length, bool write, uint8_t* va
   address(address),
   length(length),
   write(write),
-  data(nullptr),
+  data{},
   arg(arg) {
-    if (write) {
-      data = new uint8_t[length];
-      memcpy(data, value, length);
+    if (write && value && length <= data.size()) {
+      memcpy(data.data(), value, length);
     }
   }
 
@@ -44,24 +43,8 @@ OptolinkDP::OptolinkDP() :
   address(0),
   length(0),
   write(false),
-  data(nullptr),
+  data{},
   arg(nullptr) {}
-
-OptolinkDP::OptolinkDP(const OptolinkDP& obj) {
-  address = obj.address;
-  length = obj.length;
-  write = obj.write;
-  data = nullptr;
-  arg = obj.arg;
-  if (write) {
-    data = new uint8_t[length];
-    memcpy(data, obj.data, length);
-  }
-}
-
-OptolinkDP::~OptolinkDP() {
-  if (data) delete[] data;
-}
 
 }  // namespace vitoconnect
 }  // namespace esphome

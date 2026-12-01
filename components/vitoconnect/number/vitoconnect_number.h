@@ -23,6 +23,7 @@ class OPTOLINKNumber : public number::Number, public Datapoint {
     void setDivRatio(size_t div) { this->_div_ratio = div; }
   private:
     size_t _div_ratio = 1;
+    float _requested_value = 0.0f;
 };
 
 }  // namespace vitoconnect

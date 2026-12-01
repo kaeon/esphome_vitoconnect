@@ -33,6 +33,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #pragma once
 
 #include <stdint.h>
+#include <array>
+
+#ifndef MAX_DP_LENGTH
+#define MAX_DP_LENGTH 9
+#endif
 #include <string.h>  // memcpy
 
 namespace esphome {
@@ -70,17 +75,18 @@ class OptolinkDP {
    * 
    * @param obj Object to be copied.
    */
-  OptolinkDP(const OptolinkDP& obj);
+  OptolinkDP(const OptolinkDP& obj) = default;
+   OptolinkDP& operator=(const OptolinkDP& obj) = default;
 
   /**
    * @brief Destroy the OptolinkDP object
    * 
    */
-  ~OptolinkDP();
+  ~OptolinkDP() = default;
   uint16_t address;  //!< Address of the datapoint, 2 bytes
   uint8_t length;    //!< Length of the dataponit, 1 byte
   bool write;        //!< Mark the dataponit as writeable (true) or not (false)
-  uint8_t* data;     //!< Pointer to the (raw) data to be written. Memory is allocated by this class
+  std::array<uint8_t, MAX_DP_LENGTH> data;  //!< Owned write payload, copied by value
   void* arg;         //!< Argument to be used on the callback function
 };
 

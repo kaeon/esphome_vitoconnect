@@ -54,9 +54,23 @@ class Datapoint {
 
   uint32_t getLastUpdate() { return _last_update; };
   void clearLastUpdate() { this->_last_update = 0; }
+  unsigned getWriteAttempts() const { return _write_attempts; }
+  bool writeRetryReady(uint32_t now, uint32_t delay_ms) const {
+    return _write_attempts == 0 || static_cast<uint32_t>(now - _last_attempt) >= delay_ms;
+  }
+  void recordWriteAttempt(uint32_t now) { ++_write_attempts; _last_attempt = now; }
 
  protected:
+  // A generation, not a timestamp: two commands in the same millisecond remain distinct.
+  void mark_update() {
+    if (++_generation == 0) ++_generation;
+    _last_update = _generation;
+    _write_attempts = 0;
+  }
   uint32_t _last_update = 0;
+  uint32_t _generation = 0;
+  uint32_t _last_attempt = 0;
+  unsigned _write_attempts = 0;
   uint16_t _address;
   uint8_t _length;
   static std::function<void(uint8_t[], uint8_t, Datapoint* dp)> _stdOnData;
