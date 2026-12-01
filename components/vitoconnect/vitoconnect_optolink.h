@@ -197,6 +197,9 @@ class Optolink {
   SimpleQueue<OptolinkDP> _queue;  // TODO(bertmelis): add semaphore to ESP32 version to guard access to queue
   OnDataArgCallback _onData;
   OnErrorArgCallback _onError;
+  // Keep the legacy signatures without casting incompatible function pointers.
+  void (*_onDataSimple)(uint8_t*, uint8_t) = nullptr;
+  void (*_onErrorSimple)(uint8_t) = nullptr;
 };
 
 }  // namespace vitoconnect

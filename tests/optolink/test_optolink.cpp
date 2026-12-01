@@ -107,6 +107,61 @@ void received(uint8_t* data, uint8_t len, void* arg) {
   auto& r = *static_cast<Result*>(arg); ++r.successes; r.bytes.assign(data, data + len);
 }
 void failed(uint8_t error, void* arg) { auto& r = *static_cast<Result*>(arg); ++r.errors; r.code = error; }
+// Exercise both callback signatures, replacement and clearing without function casts.
+class CallbackTransport : public Optolink {
+ public:
+  explicit CallbackTransport(UARTDevice* uart) : Optolink(uart) {}
+  void begin() override {}
+  void loop() override {}
+  void complete(uint8_t value) { _tryOnData(&value, 1); }
+  void reject(uint8_t error) { _tryOnError(error); }
+};
+static Result simple_result;
+void simple_received(uint8_t* data, uint8_t len) { received(data, len, &simple_result); }
+void simple_failed(uint8_t error) { failed(error, &simple_result); }
+
+void test_callback_overloads() {
+  UARTDevice uart;
+  CallbackTransport link(&uart);
+  Result arg_result;
+  simple_result = Result{};
+  link.onData(simple_received);
+  link.onError(simple_failed);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.complete(21);
+  assert(simple_result.successes == 1 && simple_result.bytes[0] == 21 && arg_result.successes == 0);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.reject(NACK);
+  assert(simple_result.errors == 1 && simple_result.code == NACK && arg_result.errors == 0);
+
+  link.onData(received);
+  link.onError(failed);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.complete(22);
+  assert(arg_result.successes == 1 && arg_result.bytes[0] == 22 && simple_result.successes == 1);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.reject(TIMEOUT);
+  assert(arg_result.errors == 1 && arg_result.code == TIMEOUT && simple_result.errors == 1);
+
+  link.onData(simple_received);
+  link.onError(simple_failed);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.complete(23);
+  assert(simple_result.successes == 2 && arg_result.successes == 1);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.reject(CRC);
+  assert(simple_result.errors == 2 && arg_result.errors == 1);
+
+  link.onData(static_cast<OnDataArgCallback>(nullptr));
+  link.onError(static_cast<void (*)(uint8_t)>(nullptr));
+  assert(link.read(0x2306, 1, &arg_result));
+  link.complete(24);
+  assert(link.read(0x2306, 1, &arg_result));
+  link.reject(TIMEOUT);
+  assert(simple_result.successes == 2 && simple_result.errors == 2);
+  assert(arg_result.successes == 1 && arg_result.errors == 1);
+}
+
 void test_kw() {
   UARTDevice uart; OptolinkKW link(&uart); Result r;
   fake_millis = 100; link.onData(received); link.onError(failed); link.begin();
@@ -181,6 +236,6 @@ void test_entities_and_hub() {
   hub.feed({21}); hub.loop(); assert(number.state == 21 && number.getLastUpdate() == 0);
 }
 int main() {
-  test_queue(); test_scheduler(); test_failure_and_fairness(); test_kw(); test_p300(); test_entities_and_hub();
+  test_callback_overloads(); test_queue(); test_scheduler(); test_failure_and_fairness(); test_kw(); test_p300(); test_entities_and_hub();
   std::cout << "All Optolink regression tests passed\n";
 }

@@ -39,18 +39,22 @@ Optolink::~Optolink() {
 }
 
 void Optolink::onData(void (*callback)(uint8_t* data, uint8_t len)) {
-  _onData = reinterpret_cast<OnDataArgCallback>(callback);
+  _onData = nullptr;
+  _onDataSimple = callback;
 }
 
 void Optolink::onData(OnDataArgCallback callback) {
+  _onDataSimple = nullptr;
   _onData = callback;
 }
 
 void Optolink::onError(void (*callback)(uint8_t error)) {
-  _onError = reinterpret_cast<OnErrorArgCallback>(callback);
+  _onError = nullptr;
+  _onErrorSimple = callback;
 }
 
 void Optolink::onError(OnErrorArgCallback callback) {
+  _onErrorSimple = nullptr;
   _onError = callback;
 }
 
@@ -79,6 +83,7 @@ void Optolink::_tryOnData(uint8_t* data, uint8_t len) {
   OptolinkDP* dp = _queue.front();
   if (!dp) return;
   if (_onData) _onData(data, len, dp->arg);
+  else if (_onDataSimple) _onDataSimple(data, len);
   _queue.pop();
   _requestStarted = millis();
 }
@@ -87,6 +92,7 @@ void Optolink::_tryOnError(uint8_t error) {
   OptolinkDP* dp = _queue.front();
   if (!dp) return;
   if (_onError) _onError(error, dp->arg);
+  else if (_onErrorSimple) _onErrorSimple(error);
   _queue.pop();
   _requestStarted = millis();
 }

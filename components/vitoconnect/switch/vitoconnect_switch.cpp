@@ -11,9 +11,9 @@ OPTOLINKSwitch::~OPTOLINKSwitch() {}
 
 void OPTOLINKSwitch::write_state(bool value) {
   if (value != 0 && value != 1) {
-    ESP_LOGE(TAG, "control value of switch %s not 0 or 1", this->get_name().c_str());
+    ESP_LOGE(TAG, "control value of switch at 0x%04X not 0 or 1", static_cast<unsigned>(this->getAddress()));
   } else {
-    ESP_LOGI(TAG, "state of switch %s to value %d", this->get_name().c_str(), value);
+    ESP_LOGI(TAG, "state of switch at 0x%04X to value %d", static_cast<unsigned>(this->getAddress()), value);
     _requested_value = value;
     mark_update();
   }

@@ -15,7 +15,6 @@ class Number {
  public:
   virtual ~Number() = default;
   virtual void control(float) = 0;
-  std::string get_name() const { return "test number"; }
   void publish_state(float value) { state = value; ++publications; }
   NumberTraits traits;
   float state = NAN;

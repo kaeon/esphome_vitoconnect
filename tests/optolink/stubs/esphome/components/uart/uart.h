@@ -13,7 +13,6 @@ namespace esphome { namespace uart {
 enum UARTParityOptions { UART_CONFIG_PARITY_EVEN };
 class UARTDevice {
  public:
-  void check_uart_settings(int, int, UARTParityOptions, int) {}
   std::deque<uint8_t> rx;
   std::vector<std::vector<uint8_t>> tx;
   size_t available() { return rx.size(); }

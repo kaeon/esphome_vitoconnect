@@ -16,11 +16,11 @@ void OPTOLINKNumber::control(float value) {
     return;
   }
   if (value < this->traits.get_min_value()) {
-    ESP_LOGW(TAG, "control value of number %s below min_value", this->get_name().c_str());
+    ESP_LOGW(TAG, "control value of number at 0x%04X below min_value", static_cast<unsigned>(this->getAddress()));
     value = this->traits.get_min_value();
   }
   if (value > this->traits.get_max_value()) {
-    ESP_LOGW(TAG, "control value of number %s above max_value", this->get_name().c_str());
+    ESP_LOGW(TAG, "control value of number at 0x%04X above max_value", static_cast<unsigned>(this->getAddress()));
     value = this->traits.get_max_value();
   }
 
@@ -28,12 +28,12 @@ void OPTOLINKNumber::control(float value) {
   if (step > 0.0f) {
     float tmp = std::round(value / step) * step;
     if( tmp != value) {
-      ESP_LOGW(TAG, "control value of number %s not matching step %f", this->get_name().c_str(), step);
+      ESP_LOGW(TAG, "control value of number at 0x%04X not matching step %f", static_cast<unsigned>(this->getAddress()), step);
       value = tmp;
     }
   }
 
-  ESP_LOGD(TAG, "state of number %s to value: %f", this->get_name().c_str(), value);
+  ESP_LOGD(TAG, "state of number at 0x%04X to value: %f", static_cast<unsigned>(this->getAddress()), value);
 
   // Store the request separately; publish only a value received from the boiler.
   if (value < this->traits.get_min_value()) value = this->traits.get_min_value();
